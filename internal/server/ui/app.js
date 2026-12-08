@@ -161,6 +161,9 @@
     const host = $("#weave");
     if (!host) return;
     const h = await api("/api/histogram?n=160&q=" + encodeURIComponent(effective()));
+    // Colours follow the order sources were first seen, empty lanes too,
+    // so a source keeps its colour whatever the query.
+    for (const l of h.lanes || []) colour(l.source);
     state.levels = {};
     for (const l in h.levels || {}) state.levels[l] = h.levels[l].reduce((a, b) => a + b, 0);
     if (!h.total) { host.innerHTML = `<p class="empty">Nothing in this range.</p>`; return; }
