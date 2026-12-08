@@ -392,9 +392,10 @@ func Timestamp(s string) (time.Time, bool) {
 		}
 		return time.Time{}, false
 	}
-	s2 := strings.Replace(s, ",", ".", 1)
+	// time.Parse reads a comma before the fraction of a second as well
+	// as a dot, as some loggers write it.
 	for _, l := range layouts {
-		if t, err := time.ParseInLocation(l, s2, time.Local); err == nil {
+		if t, err := time.ParseInLocation(l, s, time.Local); err == nil {
 			return t, true
 		}
 	}
