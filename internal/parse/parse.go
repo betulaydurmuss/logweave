@@ -161,9 +161,11 @@ func (p *Parser) Parse(line string) (Record, bool) {
 	switch {
 	case strings.HasPrefix(t, "{"):
 		ok = parseJSON(t, &r)
+	case strings.HasPrefix(t, "<"):
+		ok = parseSyslog5424(t, &r) || p.parseSyslog3164(t, &r)
 	}
 	if !ok {
-		ok = parseAccess(t, &r) || parseLogfmt(t, &r)
+		ok = parseAccess(t, &r) || p.parseSyslog3164(t, &r) || parseLogfmt(t, &r)
 	}
 	if !ok {
 		parseText(t, &r)

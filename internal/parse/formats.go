@@ -226,6 +226,107 @@ func parseAccess(s string, r *Record) bool {
 	return true
 }
 
+func priority(s string) (int, string, bool) {
+	end := strings.IndexByte(s, '>')
+	if !strings.HasPrefix(s, "<") || end < 2 || end > 4 {
+		return 0, s, false
+	}
+	n, err := strconv.Atoi(s[1:end])
+	if err != nil || n > 191 {
+		return 0, s, false
+	}
+	return n, s[end+1:], true
+}
+
+func syslogLevel(pri int) string {
+	switch sev := pri % 8; {
+	case sev <= 2:
+		return "fatal"
+	case sev == 3:
+		return "error"
+	case sev == 4:
+		return "warn"
+	case sev <= 6:
+		return "info"
+	default:
+		return "debug"
+	}
+}
+
+var facilities = []string{"kern", "user", "mail", "daemon", "auth", "syslog", "lpr", "news", "uucp", "cron", "authpriv", "ftp", "ntp", "audit", "alert", "clock", "local0", "local1", "local2", "local3", "local4", "local5", "local6", "local7"}
+
+// RFC 5424: <PRI>1 TIMESTAMP HOST APP PROCID MSGID [SD] MSG
+func parseSyslog5424(s string, r *Record) bool {
+	pri, rest, ok := priority(s)
+	if !ok || !strings.HasPrefix(rest, "1 ") {
+		return false
+	}
+	parts := strings.SplitN(rest[2:], " ", 6)
+	if len(parts) < 5 {
+		return false
+	}
+	f := map[string]string{"facility": facilities[min(pri/8, len(facilities)-1)]}
+	if t, ok := Timestamp(parts[0]); ok {
+		r.Time = t
+	}
+	for i, k := range []string{"host", "app", "pid", "msgid"} {
+		if parts[i+1] != "-" {
+			f[k] = parts[i+1]
+		}
+	}
+	msg := ""
+	if len(parts) == 6 {
+		msg = parts[5]
+		if strings.HasPrefix(msg, "[") {
+			if end := strings.Index(msg, "] "); end >= 0 {
+				f["sd"] = msg[:end+1]
+				msg = msg[end+2:]
+			} else if strings.HasSuffix(msg, "]") {
+				f["sd"], msg = msg, ""
+			}
+		} else {
+			msg = strings.TrimPrefix(msg, "- ")
+		}
+	}
+	r.Format = Syslog5
+	r.Level = syslogLevel(pri)
+	r.Fields = f
+	r.Message = strings.TrimPrefix(msg, "\uFEFF")
+	return true
+}
+
+var reSyslog = regexp.MustCompile(`^([A-Z][a-z]{2} [ 0-9]\d \d\d:\d\d:\d\d) (\S+) ([^\s:\[]+)(?:\[(\d+)\])?: ?(.*)$`)
+
+// RFC 3164: [<PRI>]Mmm dd hh:mm:ss host tag[pid]: msg
+func (p *Parser) parseSyslog3164(s string, r *Record) bool {
+	pri, rest, hasPri := priority(s)
+	m := reSyslog.FindStringSubmatch(rest)
+	if m == nil {
+		return false
+	}
+	t, err := time.ParseInLocation("Jan _2 15:04:05", m[1], time.Local)
+	if err != nil {
+		return false
+	}
+	now := p.Now()
+	t = t.AddDate(now.Year(), 0, 0)
+	if t.After(now.Add(48 * time.Hour)) {
+		t = t.AddDate(-1, 0, 0) // a December line read in January
+	}
+	r.Time = t
+	r.Format = Syslog
+	r.Fields = map[string]string{"host": m[2], "app": m[3]}
+	if m[4] != "" {
+		r.Fields["pid"] = m[4]
+	}
+	r.Message = m[5]
+	if hasPri {
+		r.Level = syslogLevel(pri)
+		r.Fields["facility"] = facilities[min(pri/8, len(facilities)-1)]
+	}
+	return true
+}
+
 // reStamp finds a timestamp at the start of a line of free text.
 var reStamp = regexp.MustCompile(`^\[?(\d{4}[-/]\d\d[-/]\d\d[T ]\d\d:\d\d:\d\d(?:[.,]\d+)?(?:Z|[+-]\d\d:?\d\d| ?UTC)?|\d{10}(?:\.\d+)?|[A-Z][a-z]{2} [A-Z][a-z]{2} [ 0-9]\d \d\d:\d\d:\d\d \d{4})\]?[ \t]*`)
 
