@@ -1,0 +1,18 @@
+# Follows the host's logs read-only. The container listens on all of its
+# own interfaces, but the panel is published on the host's loopback only.
+services:
+  logweave:
+    build:
+      context: ..
+    image: logweave:local
+    command: ["serve", "-addr", "0.0.0.0:8752", "-listen-any", "-tail", "20000000", "/logs/*.log"]
+    environment:
+      LOGWEAVE_TOKEN: ${LOGWEAVE_TOKEN:-change-me}
+    volumes:
+      - /var/log:/logs:ro
+    ports:
+      - "127.0.0.1:8752:8752"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
