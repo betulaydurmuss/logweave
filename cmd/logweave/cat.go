@@ -161,7 +161,7 @@ func catCmd(args []string, stdout, stderr io.Writer) error {
 // and fields.
 func Line(r *parse.Record, width int) string {
 	var b strings.Builder
-	b.WriteString(r.Time.Format("2006-01-02 15:04:05.000"))
+	b.WriteString(r.Time.Local().Format("2006-01-02 15:04:05.000"))
 	b.WriteString("  ")
 	b.WriteString(r.Source)
 	b.WriteString(strings.Repeat(" ", max(width-len(r.Source), 0)))
@@ -235,5 +235,5 @@ func stamp(t time.Time) string {
 	if t.IsZero() {
 		return "-"
 	}
-	return t.Format("2006-01-02 15:04:05")
+	return t.Local().Format("2006-01-02 15:04:05")
 }
