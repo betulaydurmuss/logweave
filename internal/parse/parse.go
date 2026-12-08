@@ -20,7 +20,7 @@ const (
 	Continue = "continued"
 )
 
-// Levels, from least to most severe.
+// Levels are the normalised levels, from least to most severe.
 var Levels = []string{"trace", "debug", "info", "warn", "error", "fatal"}
 
 // Severity orders a level; unknown levels are 0, below trace.
