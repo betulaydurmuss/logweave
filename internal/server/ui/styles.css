@@ -175,3 +175,5 @@ table.grid .err { color: var(--error); }
 .lb-info { background: var(--t5); }
 .lb-debug, .lb-trace { background: var(--muted); }
 .lb-none { background: var(--rule); }
+.sheet table + .sub { margin-top: 14px; }
+.sheet code { background: var(--faint); padding: 1px 4px; border-radius: 3px; }
