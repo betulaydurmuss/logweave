@@ -259,3 +259,89 @@ func (s *Store) Search(q *query.Query, before uint64, limit int) Page {
 	}
 	return p
 }
+
+// Histogram counts matches over time, by level and by source.
+type Histogram struct {
+	From  time.Time `json:"from"`
+	To    time.Time `json:"to"`
+	Step  float64   `json:"step"` // seconds
+	Total []int     `json:"total"`
+	// Levels counts per bucket, for each of parse.Levels and "" (none).
+	Levels map[string][]int `json:"levels"`
+	// Lanes are each source's matches per bucket, and its warnings and
+	// worse.
+	Lanes []Lane `json:"lanes"`
+}
+
+// Lane is one source in a histogram.
+type Lane struct {
+	Source string `json:"source"`
+	Count  []int  `json:"count"`
+	Bad    []int  `json:"bad"`
+}
+
+// Histogram buckets the matches of q between from and to (the whole
+// timeline when zero) into n buckets.
+func (s *Store) Histogram(q *query.Query, from, to time.Time, n int) Histogram {
+	if n <= 0 {
+		n = 120
+	}
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	h := Histogram{Levels: map[string][]int{}, Lanes: []Lane{}}
+	if len(s.recs) == 0 {
+		return h
+	}
+	if from.IsZero() {
+		from = s.recs[0].Time
+		if !q.Since.IsZero() && q.Since.After(from) {
+			from = q.Since
+		}
+	}
+	if to.IsZero() {
+		to = s.recs[len(s.recs)-1].Time
+		if !q.Until.IsZero() && q.Until.Before(to) {
+			to = q.Until
+		}
+	}
+	if !to.After(from) {
+		to = from.Add(time.Second)
+	}
+	h.From, h.To = from, to
+	step := to.Sub(from) / time.Duration(n)
+	if step <= 0 {
+		step = 1
+	}
+	h.Step = step.Seconds()
+	h.Total = make([]int, n)
+	for _, l := range append([]string{""}, parse.Levels...) {
+		h.Levels[l] = make([]int, n)
+	}
+	lanes := map[string]*Lane{}
+	for _, name := range s.order {
+		l := &Lane{Source: name, Count: make([]int, n), Bad: make([]int, n)}
+		lanes[name] = l
+	}
+	lo := sort.Search(len(s.recs), func(i int) bool { return !s.recs[i].Time.Before(from) })
+	for _, r := range s.recs[lo:] {
+		if r.Time.After(to) {
+			break
+		}
+		if !q.Match(r) {
+			continue
+		}
+		b := min(int(r.Time.Sub(from)/step), n-1)
+		h.Total[b]++
+		h.Levels[r.Level][b]++
+		if l := lanes[r.Source]; l != nil {
+			l.Count[b]++
+			if parse.Severity(r.Level) >= parse.Severity("warn") {
+				l.Bad[b]++
+			}
+		}
+	}
+	for _, name := range s.order {
+		h.Lanes = append(h.Lanes, *lanes[name])
+	}
+	return h
+}
