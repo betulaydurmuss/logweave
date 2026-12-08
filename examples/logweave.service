@@ -1,0 +1,22 @@
+# A systemd unit that follows an application's logs and keeps the panel on
+# loopback. Reach it with an SSH tunnel:
+#   ssh -L 8752:127.0.0.1:8752 server
+# Then open http://127.0.0.1:8752/ locally.
+[Unit]
+Description=logweave panel for the shop's logs
+After=network.target
+
+[Service]
+ExecStart=/usr/local/bin/logweave serve -tail 50000000 -max 500000 /var/log/nginx/access.log /var/log/shop/*.log
+User=logweave
+Group=adm
+DynamicUser=no
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+ReadOnlyPaths=/var/log
+Restart=on-failure
+
+[Install]
+WantedBy=multi-user.target
