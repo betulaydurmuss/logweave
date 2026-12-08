@@ -269,16 +269,16 @@ func (t *term) field(r *parse.Record) bool {
 	if t.op == "has" {
 		return present
 	}
-	if t.op == "!=" {
+	switch t.op {
+	case "=":
+		return t.equal(v, present)
+	case "!=":
 		return !t.equal(v, present)
 	}
 	if !present {
 		return false
 	}
-	switch t.op {
-	case "=":
-		return t.equal(v, true)
-	case "~":
+	if t.op == "~" {
 		return t.re.MatchString(v)
 	}
 	var c int
