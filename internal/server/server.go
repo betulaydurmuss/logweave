@@ -67,6 +67,7 @@ func New(opt Options) *Server {
 	s.mux.Handle("GET /api/histogram", s.guard(s.histogram))
 	s.mux.Handle("GET /api/fields", s.guard(s.fields))
 	s.mux.Handle("GET /api/sources", s.guard(func(w http.ResponseWriter, _ *http.Request) { writeJSON(w, http.StatusOK, s.st.Sources()) }))
+	s.mux.Handle("GET /api/context/{seq}", s.guard(s.context))
 	s.mux.Handle("GET /api/stream", s.guard(s.stream))
 	s.mux.Handle("GET /", uiHandler())
 	return s
@@ -153,6 +154,20 @@ func (s *Server) fields(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, s.st.Fields(q, intParam(r, "scan", 20000, 100, 200000), intParam(r, "top", 8, 1, 50)))
+}
+
+func (s *Server) context(w http.ResponseWriter, r *http.Request) {
+	seq, err := strconv.ParseUint(r.PathValue("seq"), 10, 64)
+	if err != nil {
+		writeError(w, http.StatusBadRequest, "not a record number")
+		return
+	}
+	recs, ok := s.st.Around(seq, intParam(r, "n", 10, 1, 200))
+	if !ok {
+		writeError(w, http.StatusNotFound, "that record is no longer kept")
+		return
+	}
+	writeJSON(w, http.StatusOK, recs)
 }
 
 // stream sends new records that match ?q= as they arrive, a batch at a
