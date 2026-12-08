@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="460" height="96" viewBox="0 0 460 96">
+  <g stroke-width="4" stroke-linecap="round" fill="none"><path d="M10 30h60" stroke="#7ea6d6"/><path d="M10 48h60" stroke="#e09a62"/><path d="M10 66h60" stroke="#79b88a"/><path d="M22 20v56M40 20v56M58 20v56" stroke="#e4e6ea"/></g>
+  <text x="88" y="62" font-family="Cascadia Mono, Consolas, Menlo, monospace" font-size="44" font-weight="700" fill="#e4e6ea">logweave</text>
+  <text x="90" y="86" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="14" letter-spacing="0.4" fill="#7d828b">every log format, one timeline, one query</text>
+</svg>
