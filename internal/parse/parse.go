@@ -163,7 +163,7 @@ func (p *Parser) Parse(line string) (Record, bool) {
 		ok = parseJSON(t, &r)
 	}
 	if !ok {
-		ok = parseLogfmt(t, &r)
+		ok = parseAccess(t, &r) || parseLogfmt(t, &r)
 	}
 	if !ok {
 		parseText(t, &r)

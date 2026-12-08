@@ -179,6 +179,53 @@ func parseLogfmt(s string, r *Record) bool {
 	return true
 }
 
+// The combined access log of nginx and Apache, with an optional request
+// time at the end.
+var reAccess = regexp.MustCompile(`^(\S+) \S+ (\S+) \[([^\]]+)\] "(\S+) (\S+)(?: (\S+))?" (\d{3}) (\d+|-)(?: "([^"]*)" "([^"]*)")?(?: (\S+))?`)
+
+func parseAccess(s string, r *Record) bool {
+	m := reAccess.FindStringSubmatch(s)
+	if m == nil {
+		return false
+	}
+	t, err := time.Parse("02/Jan/2006:15:04:05 -0700", m[3])
+	if err != nil {
+		return false
+	}
+	r.Format = Access
+	r.Time = t
+	f := map[string]string{"remote": m[1], "method": m[4], "path": m[5], "status": m[7]}
+	if m[2] != "-" {
+		f["user"] = m[2]
+	}
+	if m[6] != "" {
+		f["proto"] = m[6]
+	}
+	if m[8] != "-" {
+		f["bytes"] = m[8]
+	}
+	if m[9] != "" && m[9] != "-" {
+		f["referer"] = m[9]
+	}
+	if m[10] != "" {
+		f["agent"] = m[10]
+	}
+	if m[11] != "" {
+		f["request_time"] = m[11]
+	}
+	r.Fields = f
+	r.Message = m[4] + " " + m[5] + " " + m[7]
+	switch {
+	case m[7] >= "500":
+		r.Level = "error"
+	case m[7] >= "400":
+		r.Level = "warn"
+	default:
+		r.Level = "info"
+	}
+	return true
+}
+
 // reStamp finds a timestamp at the start of a line of free text.
 var reStamp = regexp.MustCompile(`^\[?(\d{4}[-/]\d\d[-/]\d\d[T ]\d\d:\d\d:\d\d(?:[.,]\d+)?(?:Z|[+-]\d\d:?\d\d| ?UTC)?|\d{10}(?:\.\d+)?|[A-Z][a-z]{2} [A-Z][a-z]{2} [ 0-9]\d \d\d:\d\d:\d\d \d{4})\]?[ \t]*`)
 
