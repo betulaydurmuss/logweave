@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
+	"text/tabwriter"
 	"time"
 
 	"github.com/betulaydurmuss/logweave/internal/parse"
@@ -17,6 +18,7 @@ import (
 
 func init() {
 	register(command{"cat", "merge files into one timeline, filtered by a query", catCmd})
+	register(command{"stats", "say what each file holds: formats, levels, time span", statsCmd})
 }
 
 // expand turns arguments into files: globs are expanded, "-" is stdin.
@@ -187,4 +189,51 @@ func Line(r *parse.Record, width int) string {
 		b.WriteString(fmt.Sprintf("  (+%d lines)", strings.Count(r.Message, "\n")))
 	}
 	return b.String()
+}
+
+func statsCmd(args []string, stdout, stderr io.Writer) error {
+	fs := newFlags("stats", stderr, "file...")
+	if err := fs.Parse(args); err != nil {
+		return err
+	}
+	if fs.NArg() == 0 {
+		fs.Usage()
+		return errUsage
+	}
+	files, err := expand(fs.Args())
+	if err != nil {
+		return err
+	}
+	st := store.New(5_000_000)
+	if err := load(st, files, stdin); err != nil {
+		return err
+	}
+	tw := tabwriter.NewWriter(stdout, 0, 0, 2, ' ', 0)
+	fmt.Fprintln(tw, "source\trecords\tformat\tfrom\tto\terror\twarn\tinfo\tother")
+	for _, s := range st.Sources() {
+		format := ""
+		best := 0
+		for f, n := range s.Formats {
+			if n > best || n == best && f < format {
+				format, best = f, n
+			}
+		}
+		if len(s.Formats) > 1 {
+			format += fmt.Sprintf(" +%d", len(s.Formats)-1)
+		}
+		other := s.Records - s.Levels["error"] - s.Levels["fatal"] - s.Levels["warn"] - s.Levels["info"]
+		fmt.Fprintf(tw, "%s\t%d\t%s\t%s\t%s\t%d\t%d\t%d\t%d\n", s.Name, s.Records, format,
+			stamp(s.First), stamp(s.Last), s.Levels["error"]+s.Levels["fatal"], s.Levels["warn"], s.Levels["info"], other)
+	}
+	_ = tw.Flush()
+	all := st.Stats()
+	fmt.Fprintf(stdout, "\n%d records from %d sources, %s to %s\n", all.Records, all.Sources, stamp(all.First), stamp(all.Last))
+	return nil
+}
+
+func stamp(t time.Time) string {
+	if t.IsZero() {
+		return "-"
+	}
+	return t.Format("2006-01-02 15:04:05")
 }
