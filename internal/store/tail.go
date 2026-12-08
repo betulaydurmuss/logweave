@@ -132,9 +132,10 @@ func (s *Store) Follow(ctx context.Context, name, path string, opt FollowOptions
 	defer tick.Stop()
 	for {
 		if f == nil {
-			if open(first) {
-				first = false
-			}
+			// Tail applies to a file that was there at the start; one that
+			// appears later is read from its beginning.
+			open(first)
+			first = false
 		}
 		if f != nil {
 			if st, err := os.Stat(path); err == nil {
