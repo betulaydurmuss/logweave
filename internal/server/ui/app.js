@@ -101,7 +101,23 @@
   $("#live").addEventListener("click", () => {
     state.live = !state.live;
     $("#live").setAttribute("aria-pressed", String(state.live));
+    listen();
   });
+
+  /* ---------- live updates ---------- */
+  let es = null, weaveTimer = null;
+  function listen() {
+    if (es) { es.close(); es = null; }
+    if (!state.live || state.page !== "stream" || state.brush) return;
+    const p = new URLSearchParams({ q: effective() });
+    if (token) p.set("token", token);
+    es = new EventSource("/api/stream?" + p);
+    es.addEventListener("records", (e) => {
+      const recs = JSON.parse(e.data).reverse();
+      prepend(recs);
+      if (!weaveTimer) weaveTimer = setTimeout(() => { weaveTimer = null; drawWeave(); }, 4000);
+    });
+  }
 
   /* ---------- router ---------- */
   async function render() {
@@ -123,6 +139,7 @@
       if (seq !== state.seq) return;
       problem(e.message);
     }
+    listen();
   }
   window.addEventListener("hashchange", render);
 
