@@ -148,7 +148,8 @@
   /* ---------- stream ---------- */
   async function streamPage() {
     PAGES.stream.after = async () => {
-      await Promise.all([drawWeave(), loadLines(), drawFacets()]);
+      await drawWeave();
+      await Promise.all([loadLines(), drawFacets()]);
     };
     return `<section class="weave"><div id="weave"></div><div class="weave-foot"><span id="weave-range"></span><span>drag across the threads to pick a time; double-click to let go</span></div></section>
       <div class="stream">
@@ -160,6 +161,8 @@
     const host = $("#weave");
     if (!host) return;
     const h = await api("/api/histogram?n=160&q=" + encodeURIComponent(effective()));
+    state.levels = {};
+    for (const l in h.levels || {}) state.levels[l] = h.levels[l].reduce((a, b) => a + b, 0);
     if (!h.total) { host.innerHTML = `<p class="empty">Nothing in this range.</p>`; return; }
     window.Weave.draw(host, h, colour, (a, b) => {
       state.brush = a ? [a, b] : null;
@@ -176,12 +179,11 @@
       const off = typed.includes("-source:" + quote(s.name));
       return `<li class="${colour(s.name)}${off ? " off" : ""}" data-src="${esc(s.name)}"><span class="swatch"></span><span class="name">${esc(s.name)}</span><span class="n">${num(s.records)}</span></li>`;
     }).join("");
-    const levelField = fields.find((f) => f.name === "level");
+    const counts = state.levels || {};
     const levels = ["fatal", "error", "warn", "info", "debug"].map((l) => {
-      const v = levelField && levelField.top.find((t) => t.value === l);
-      return `<li data-level="${l}"><span class="swatch lb-${l}"></span><span class="name">${l}</span><span class="n">${v ? num(v.count) : 0}</span></li>`;
+      return `<li data-level="${l}"><span class="swatch lb-${l}"></span><span class="name">${l}</span><span class="n">${num(counts[l])}</span></li>`;
     }).join("");
-    const shown = fields.filter((f) => f.name !== "level" && f.name !== "source" && f.distinct > 1 && f.distinct < f.count).slice(0, 7);
+    const shown = fields.filter((f) => f.name !== "level" && f.name !== "source" && f.distinct > 1 && f.distinct < f.count && (!f.numeric || f.distinct <= 12)).slice(0, 7);
     const flist = shown.map((f) => `<div class="field"><b>${esc(f.name)}</b><ul>${f.top.map((t) => `<li data-term="${esc(f.name + "=" + quote(t.value))}"><span class="name">${esc(t.value || "(empty)")}</span><span class="n">${num(t.count)}</span></li>`).join("")}</ul></div>`).join("");
     $("#facets").innerHTML = `<h3>Sources</h3><ul>${sources}</ul><h3>At least</h3><ul>${levels}</ul><h3>Fields</h3>${flist || '<p class="empty">none</p>'}`;
     $("#facets").querySelectorAll("[data-src]").forEach((li) => li.addEventListener("click", () => {
