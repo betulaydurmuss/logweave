@@ -11,6 +11,7 @@
   const PAGES = {
     stream: { render: streamPage },
     fields: { render: fieldsPage },
+    sources: { render: sourcesPage },
   };
 
   const state = { page: null, seq: 0, range: "1h", brush: null, live: true, colours: {}, rows: [], words: [], cursor: 0, more: false };
@@ -290,6 +291,24 @@
   }
   function sizeBars() {
     document.querySelectorAll("[data-w]").forEach((i) => { i.style.width = (parseFloat(i.dataset.w) * 100).toFixed(1) + "%"; });
+  }
+
+  /* ---------- sources ---------- */
+  async function sourcesPage() {
+    const srcs = await api("/api/sources");
+    PAGES.sources.after = sizeBars;
+    const rows = srcs.map((s) => {
+      const total = Math.max(s.records, 1);
+      const bar = ["fatal", "error", "warn", "info", "debug", "trace", ""].map((l) => (s.levels[l] ? `<i class="lb-${l || "none"}" data-w="${s.levels[l] / total}"></i>` : "")).join("");
+      const formats = Object.entries(s.formats).sort((a, b) => b[1] - a[1]).map(([f, n]) => `${esc(f)}${Object.keys(s.formats).length > 1 ? " " + Math.round((100 * n) / total) + "%" : ""}`).join(", ");
+      return `<tr><td><span class="swatch ${colour(s.name)}"></span> ${esc(s.name)}</td><td>${esc(formats)}</td><td class="n">${num(s.records)}</td><td class="n">${(s.bytes / 1048576).toFixed(1)} MB</td>
+        <td><div class="levelbar">${bar}</div></td><td>${s.first ? esc(longStamp(s.first)) : "-"}</td><td>${s.last ? esc(longStamp(s.last)) : "-"}</td>
+        <td>${s.error ? `<span class="err">${esc(s.error)}</span>` : s.follow ? "following" : "read once"}</td></tr>`;
+    }).join("");
+    const stats = await api("/api/meta");
+    return `<div class="sheet"><h1>Sources</h1><p class="sub">${num(stats.stats.records)} lines kept of at most ${num(stats.stats.max)}${stats.stats.dropped ? `, ${num(stats.stats.dropped)} older ones let go` : ""}</p>
+      <table class="grid"><thead><tr><th>Source</th><th>Format</th><th>Lines</th><th>Read</th><th>Levels</th><th>First</th><th>Last</th><th></th></tr></thead><tbody>${rows}</tbody></table>
+      <p class="sub">${stats.mode === "demo" ? "Demo: five invented logs from a small shop. Forty minutes ago its database pool ran dry; try <code>status=504</code> or <code>PSQLException</code>." : ""}</p></div>`;
   }
 
   /* ---------- start ---------- */
