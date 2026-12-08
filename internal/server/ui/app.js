@@ -287,7 +287,7 @@
       const top = f.top[0] ? f.top[0].count : 1;
       return `<article class="card"><h2><span>${esc(f.name)}</span><small>${num(f.count)}</small></h2>
         <p class="meta">${num(f.distinct)}${f.distinct >= 5000 ? "+" : ""} values${f.numeric ? " · numbers" : ""} · ${esc(f.sources.join(", "))}</p>
-        <ul>${f.top.map((t) => `<li data-term="${esc(f.name + "=" + quote(t.value))}"><i data-w="${t.count / top}"></i><span>${esc(t.value || "(empty)")}</span><span class="n">${num(t.count)}</span></li>`).join("")}</ul></article>`;
+        <ul>${f.top.map((t) => `<li data-term="${esc(f.name + "=" + quote(t.value))}"><i data-w="${t.count / top}"></i><span class="v">${esc(t.value || "(empty)")}</span><span class="n">${num(t.count)}</span></li>`).join("")}</ul></article>`;
     }).join("");
     return `<div class="sheet"><h1>Fields</h1><p class="sub">${fields.length} fields in the newest 50 000 matching lines${qEl.value.trim() ? " for " + esc(qEl.value.trim()) : ""}</p><div class="cards">${cards}</div></div>`;
   }
