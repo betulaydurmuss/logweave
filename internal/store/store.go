@@ -345,3 +345,115 @@ func (s *Store) Histogram(q *query.Query, from, to time.Time, n int) Histogram {
 	}
 	return h
 }
+
+// FieldStat summarises one field among the matches.
+type FieldStat struct {
+	Name     string   `json:"name"`
+	Count    int      `json:"count"`
+	Distinct int      `json:"distinct"`
+	Top      []Value  `json:"top"`
+	Numeric  bool     `json:"numeric"`
+	Sources  []string `json:"sources"`
+}
+
+// Value is a field value and how often it occurred.
+type Value struct {
+	Value string `json:"value"`
+	Count int    `json:"count"`
+}
+
+// maxDistinct bounds how many distinct values are tracked per field.
+const maxDistinct = 5000
+
+// Fields summarises the fields of the newest scan matches of q.
+func (s *Store) Fields(q *query.Query, scan, top int) []FieldStat {
+	if scan <= 0 {
+		scan = 20000
+	}
+	if top <= 0 {
+		top = 8
+	}
+	type acc struct {
+		count   int
+		values  map[string]int
+		numeric bool
+		sources map[string]bool
+	}
+	fields := map[string]*acc{}
+	note := func(name, v, src string) {
+		a := fields[name]
+		if a == nil {
+			a = &acc{values: map[string]int{}, numeric: true, sources: map[string]bool{}}
+			fields[name] = a
+		}
+		a.count++
+		a.sources[src] = true
+		if _, ok := a.values[v]; ok || len(a.values) < maxDistinct {
+			a.values[v]++
+		}
+		if a.numeric && !isNumber(v) {
+			a.numeric = false
+		}
+	}
+	s.mu.RLock()
+	seen := 0
+	for i := len(s.recs) - 1; i >= 0 && seen < scan; i-- {
+		r := s.recs[i]
+		if !q.Match(r) {
+			continue
+		}
+		seen++
+		note("level", r.Level, r.Source)
+		note("source", r.Source, r.Source)
+		for k, v := range r.Fields {
+			note(k, v, r.Source)
+		}
+	}
+	s.mu.RUnlock()
+	out := make([]FieldStat, 0, len(fields))
+	for name, a := range fields {
+		fs := FieldStat{Name: name, Count: a.count, Distinct: len(a.values), Numeric: a.numeric}
+		for v, c := range a.values {
+			fs.Top = append(fs.Top, Value{v, c})
+		}
+		sort.Slice(fs.Top, func(i, j int) bool {
+			if fs.Top[i].Count != fs.Top[j].Count {
+				return fs.Top[i].Count > fs.Top[j].Count
+			}
+			return fs.Top[i].Value < fs.Top[j].Value
+		})
+		if len(fs.Top) > top {
+			fs.Top = fs.Top[:top]
+		}
+		for src := range a.sources {
+			fs.Sources = append(fs.Sources, src)
+		}
+		sort.Strings(fs.Sources)
+		out = append(out, fs)
+	}
+	sort.Slice(out, func(i, j int) bool {
+		if out[i].Count != out[j].Count {
+			return out[i].Count > out[j].Count
+		}
+		return out[i].Name < out[j].Name
+	})
+	return out
+}
+
+func isNumber(v string) bool {
+	if v == "" {
+		return false
+	}
+	dot := false
+	for i, c := range v {
+		switch {
+		case c >= '0' && c <= '9':
+		case c == '.' && !dot:
+			dot = true
+		case c == '-' && i == 0:
+		default:
+			return false
+		}
+	}
+	return true
+}
