@@ -1,5 +1,5 @@
 /* logweave weave: one thread per source across time. Each bucket's lines
-   rise from the thread, warnings and worse sit on top as red knots, and a
+   rise from the thread, errors sit on top as red knots, and a
    drag across the threads picks a time range. */
 (function () {
   "use strict";
@@ -34,9 +34,9 @@
     const bw = (W - L - R) / n;
     let max = 1;
     for (const l of lanes) for (const c of l.count) max = Math.max(max, c);
-    const scale = (c) => (c ? 2 + (Math.log(1 + c) / Math.log(1 + max)) * (laneH - 9) : 0);
+    const scale = (c) => (c ? 1.5 + Math.sqrt(c / max) * (laneH - 9) : 0);
 
-    const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": "Lines per source over time; red marks are warnings and errors" });
+    const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": "Lines per source over time; red marks are errors" });
     lanes.forEach((l, i) => {
       const base = top + (i + 1) * laneH - 4;
       const g = el("g", { class: colour(l.source) });
@@ -46,13 +46,14 @@
       l.count.forEach((c, b) => {
         if (!c) return;
         const h2 = scale(c);
-        d += `M${r1(L + b * bw)} ${base}h${r1(Math.max(bw - 0.6, 0.6))}v${-r1(h2)}h${-r1(Math.max(bw - 0.6, 0.6))}z`;
+        const bar = Math.max(bw * 0.45, 0.8);
+        d += `M${r1(L + b * bw + (bw - bar) / 2)} ${base}h${r1(bar)}v${-r1(h2)}h${-r1(bar)}z`;
       });
       g.appendChild(el("path", { d, class: "tick" }));
       l.bad.forEach((c, b) => {
         if (!c) return;
         const knot = el("circle", { cx: r1(L + (b + 0.5) * bw), cy: r1(base - scale(l.count[b]) - 3), r: r1(Math.min(1.4 + Math.log(1 + c) * 0.7, 4)), class: "bad" });
-        knot.appendChild(el("title", {}, `${l.source}: ${c} warnings or worse`));
+        knot.appendChild(el("title", {}, `${l.source}: ${c} errors`));
         g.appendChild(knot);
       });
       svg.appendChild(g);

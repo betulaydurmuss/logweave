@@ -268,8 +268,7 @@ type Histogram struct {
 	Total []int     `json:"total"`
 	// Levels counts per bucket, for each of parse.Levels and "" (none).
 	Levels map[string][]int `json:"levels"`
-	// Lanes are each source's matches per bucket, and its warnings and
-	// worse.
+	// Lanes are each source's matches per bucket, and its errors.
 	Lanes []Lane `json:"lanes"`
 }
 
@@ -277,7 +276,7 @@ type Histogram struct {
 type Lane struct {
 	Source string `json:"source"`
 	Count  []int  `json:"count"`
-	Bad    []int  `json:"bad"`
+	Bad    []int  `json:"bad"` // error and fatal
 }
 
 // Histogram buckets the matches of q between from and to (the whole
@@ -335,7 +334,7 @@ func (s *Store) Histogram(q *query.Query, from, to time.Time, n int) Histogram {
 		h.Levels[r.Level][b]++
 		if l := lanes[r.Source]; l != nil {
 			l.Count[b]++
-			if parse.Severity(r.Level) >= parse.Severity("warn") {
+			if parse.Severity(r.Level) >= parse.Severity("error") {
 				l.Bad[b]++
 			}
 		}

@@ -168,7 +168,7 @@ table.grid .err { color: var(--error); }
 .row .src { border-left-color: var(--c); }
 .swatch { background: var(--c); }
 .weave .thread { stroke: var(--c); }
-.weave .tick { fill: var(--c); }
+.weave .tick { fill: var(--c); opacity: 0.75; }
 .lb-fatal, .lb-error { background: var(--error); }
 .lb-warn { background: var(--warn); }
 .lb-info { background: var(--t5); }
