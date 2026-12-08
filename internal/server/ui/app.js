@@ -10,6 +10,7 @@
 
   const PAGES = {
     stream: { render: streamPage },
+    fields: { render: fieldsPage },
   };
 
   const state = { page: null, seq: 0, range: "1h", brush: null, live: true, colours: {}, rows: [], words: [], cursor: 0, more: false };
@@ -267,6 +268,28 @@
       }
       ctx.hidden = false;
     });
+  }
+
+  /* ---------- fields ---------- */
+  async function fieldsPage() {
+    const fields = await api("/api/fields?scan=50000&top=10&q=" + encodeURIComponent(effective()));
+    PAGES.fields.after = () => {
+      document.querySelectorAll(".card li[data-term]").forEach((li) => li.addEventListener("click", () => {
+        state.page = "stream";
+        addTerm(li.dataset.term);
+      }));
+      sizeBars();
+    };
+    const cards = fields.map((f) => {
+      const top = f.top[0] ? f.top[0].count : 1;
+      return `<article class="card"><h2><span>${esc(f.name)}</span><small>${num(f.count)}</small></h2>
+        <p class="meta">${num(f.distinct)}${f.distinct >= 5000 ? "+" : ""} values${f.numeric ? " · numbers" : ""} · ${esc(f.sources.join(", "))}</p>
+        <ul>${f.top.map((t) => `<li data-term="${esc(f.name + "=" + quote(t.value))}"><i data-w="${t.count / top}"></i><span>${esc(t.value || "(empty)")}</span><span class="n">${num(t.count)}</span></li>`).join("")}</ul></article>`;
+    }).join("");
+    return `<div class="sheet"><h1>Fields</h1><p class="sub">${fields.length} fields in the newest 50 000 matching lines${qEl.value.trim() ? " for " + esc(qEl.value.trim()) : ""}</p><div class="cards">${cards}</div></div>`;
+  }
+  function sizeBars() {
+    document.querySelectorAll("[data-w]").forEach((i) => { i.style.width = (parseFloat(i.dataset.w) * 100).toFixed(1) + "%"; });
   }
 
   /* ---------- start ---------- */
