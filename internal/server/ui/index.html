@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>logweave</title>
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header class="top">
+  <a class="mark" href="#/" aria-label="logweave"><svg viewBox="0 0 24 16" aria-hidden="true"><path d="M1 4h22M1 8h22M1 12h22"/><path class="w" d="M4 2v12M10 2v12M16 2v12M22 2v12"/></svg>logweave</a>
+  <form class="ask" id="ask" role="search">
+    <input id="q" type="text" spellcheck="false" autocomplete="off" placeholder='level>=warn status>=500 "timeout"   ·   press / to type' aria-label="Query">
+  </form>
+  <div class="range" id="range" role="group" aria-label="Time range">
+    <button type="button" data-since="15m">15m</button><button type="button" data-since="1h">1h</button><button type="button" data-since="6h">6h</button><button type="button" data-since="">all</button>
+  </div>
+  <button type="button" class="live" id="live" aria-pressed="true" title="Show new lines as they arrive"><i></i>live</button>
+  <nav class="tabs" aria-label="Pages">
+    <a href="#/" data-page="stream">Stream</a>
+    <a href="#/fields" data-page="fields">Fields</a>
+    <a href="#/sources" data-page="sources">Sources</a>
+  </nav>
+</header>
+<p class="problem" id="problem" hidden></p>
+<main id="page" tabindex="-1"></main>
+<script src="weave.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
