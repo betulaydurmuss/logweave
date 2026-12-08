@@ -457,3 +457,38 @@ func isNumber(v string) bool {
 	}
 	return true
 }
+
+// Around returns the records of the same source just before and after
+// the record with sequence number seq, for context.
+func (s *Store) Around(seq uint64, n int) ([]*parse.Record, bool) {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	at := -1
+	for i := len(s.recs) - 1; i >= 0; i-- {
+		if s.recs[i].Seq == seq {
+			at = i
+			break
+		}
+	}
+	if at < 0 {
+		return nil, false
+	}
+	src := s.recs[at].Source
+	var before, after []*parse.Record
+	for i := at - 1; i >= 0 && len(before) < n; i-- {
+		if s.recs[i].Source == src {
+			before = append(before, s.recs[i])
+		}
+	}
+	for i := at + 1; i < len(s.recs) && len(after) < n; i++ {
+		if s.recs[i].Source == src {
+			after = append(after, s.recs[i])
+		}
+	}
+	out := make([]*parse.Record, 0, len(before)+1+len(after))
+	for i := len(before) - 1; i >= 0; i-- {
+		out = append(out, before[i])
+	}
+	out = append(out, s.recs[at])
+	return append(out, after...), true
+}
