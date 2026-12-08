@@ -121,6 +121,17 @@ func Parse(s string, now time.Time) (*Query, error) {
 			if !t.neg {
 				q.Words = append(q.Words, unquote(tok))
 			}
+		case (key == "since" || key == "until") && op == ":" && !t.neg:
+			at, err := when(value, now)
+			if err != nil {
+				return nil, fmt.Errorf("%s: %w", key, err)
+			}
+			if key == "since" {
+				q.Since = at
+			} else {
+				q.Until = at
+			}
+			continue
 		case key == "has" && op == ":":
 			t.key, t.op = value, "has"
 		default:
@@ -198,6 +209,27 @@ func (t *term) prepare() error {
 
 func isUnit(r rune) bool {
 	return r == 's' || r == 'm' || r == 'h' || r == 'µ' || r == 'u' || r == 'n'
+}
+
+// when reads 15m (that long ago), today, or a timestamp.
+func when(v string, now time.Time) (time.Time, error) {
+	switch v {
+	case "today":
+		y, m, d := now.Date()
+		return time.Date(y, m, d, 0, 0, 0, 0, now.Location()), nil
+	case "now":
+		return now, nil
+	}
+	if d, err := time.ParseDuration(v); err == nil {
+		return now.Add(-d), nil
+	}
+	if n, err := strconv.Atoi(strings.TrimSuffix(v, "d")); err == nil && strings.HasSuffix(v, "d") {
+		return now.AddDate(0, 0, -n), nil
+	}
+	if t, ok := parse.Timestamp(v); ok {
+		return t, nil
+	}
+	return time.Time{}, fmt.Errorf("%q: want 15m, 2h, 3d, today or a timestamp", v)
 }
 
 // Empty tells whether the query matches everything.
